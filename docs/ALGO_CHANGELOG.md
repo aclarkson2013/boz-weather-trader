@@ -12,7 +12,18 @@
 > order-execution behavior, add a row. When we run a performance review, append a dated snapshot to
 > the *Performance Reviews* section.
 
-## Current state (as of last review 2026-10-07)
+## Algo v2 paper test — status (as of 2026-12-10)
+
+- **B5 (forward test of the B3 EMOS + Benter rule): STOPPED 2026-11-06** by the pre-registered
+  SPRT kill switch (LLR −1.65 ≤ −1.56). Paper P&L −$4.22 over 76 city-days / 113 trades. Verdict:
+  **FAIL** (the market was right, the model wasn't). Not to be restarted or re-tuned without a new
+  pre-registration amendment.
+- **L5 (forward longshot NO fade @ D1L): ACTIVE.** +$1.52 over 230 city-days / 409 settled trades
+  (920 contracts), 404 wins. CUSUM $1.60 of $10. No verdict before ~2027-04-09 (gate criterion 1
+  needs ≥ 6 months).
+- See the 2026-12-10 review.
+
+## Current state of v1 (as of last review 2026-10-07)
 
 - **Deployed version:** v1.9.16, **`trading_mode: manual` since 2026-08-28** (no live trades
   since), 4-source ensemble (NWS:gridpoint, ECMWF, GFS, ICON), NYC only.
@@ -389,6 +400,76 @@ on **real** prices; v1 trading is untouched (still `manual`).
 ---
 
 ## Performance Reviews
+
+### 2026-12-10 — algo v2 paper test, two months in (B5 stopped, L5 near breakeven)
+
+Stage 10, *Observe*. Data: `GET /api/paper/strategies` and `GET /api/paper/trades` on the live
+bot (v1.14.3), read-only. Paper trading started 2026-10-09 01:52 UTC. Nothing on the live bot was
+changed. No real orders are involved; all figures are paper fills at quoted prices with exact fees.
+
+**1. B5: stopped by the kill switch on 2026-11-06.** Events 2026-10-10 → 2026-11-06.
+
+| | Value |
+|---|--:|
+| Traded city-days / settled trades / contracts | 76 / 113 / 123 |
+| Net P&L (after $1.82 fees) | **−$4.22** |
+| Win rate (contracts) | 73.2% |
+| Mean model probability for the side bought | 0.790 |
+| Mean price paid (market's probability) | 0.751 |
+| SPRT LLR at stop | −1.65 (stop boundary −1.56) |
+| CUSUM at stop | $7.83 of $10 |
+
+| City | City-days | P&L |
+|---|--:|--:|
+| AUS | 20 | +$0.66 |
+| CHI | 16 | +$0.85 |
+| MIA | 27 | −$1.55 |
+| NYC | 13 | −$4.18 |
+
+By month: October +$0.59 (62 city-days), November −$4.81 (14 city-days). By side: YES −$4.39
+(51 trades), NO +$0.17 (62 trades). The single worst trade was NYC 2026-10-17 "61°F or below"
+YES ×4 @ 88¢ (−$3.55). The realised win rate (73%) sits closer to the market's price (75%) than to
+the model's probability (79%): the model was overconfident relative to the market, which is what
+the SPRT measures. The development-window result (B3 +$87, significant log-loss gain over the
+market) did not carry forward. **B5 is a FAIL under Amendment 2.**
+
+**2. L5: active, roughly breakeven.** Events 2026-10-09 → 2026-12-10 (7 trades still open).
+
+| | Value |
+|---|--:|
+| Traded city-days / settled trades / contracts | 230 / 409 / 920 |
+| Net P&L (after $4.15 fees) | **+$1.52** (+0.17¢/contract, +0.66¢/city-day) |
+| Wins / losses (trades) | 404 / 5 |
+| Losing contracts | 9 of 920 (0.98%) |
+| Breakeven losing-contract rate | ≈ 1.2% (avg win +1.16¢ vs ~−97¢ per loss) |
+| Price paid (NO) | 99¢ ×263, 98¢ ×63, 97¢ ×48, 96¢ ×35 trades |
+| CUSUM | $1.60 of $10 |
+
+| City | City-days | P&L |
+|---|--:|--:|
+| AUS | 59 | −$1.39 |
+| CHI | 60 | +$2.71 |
+| MIA | 56 | −$0.38 |
+| NYC | 55 | +$0.58 |
+
+By month: October −$0.77, November +$3.08, December (to the 10th) −$0.79. The five losses
+(−$8.79 together): MIA 2026-10-22 80–81°F, AUS 2026-10-26 "80°F or below", MIA 2026-10-28
+88–89°F, NYC 2026-11-12 61–62°F, AUS 2026-12-07 "57°F or below". One more 2-contract loss
+(≈ −$1.95) would erase the whole profit.
+
+Against the forward gate (prereg §6, α 0.005): criterion 1 on track (≥ 40 per city already;
+300 city-days and 6 months expected ~2027-04); criterion 4 currently **fails** (positive in only
+2 of 4 cities); criterion 2 (bootstrap lower bound > 0) is nowhere close at this sample size.
+
+**3. Monitor gap (no behaviour change; documented).** The SPRT needs a model probability, and L5
+has none (`model_probability` is null), so L5's SPRT LLR stays at 0.0 and can never cross the stop
+boundary. The code says so deliberately (`backend/strategy/monitor.py`: CUSUM covers L5), but
+Amendment 1 says L5 "is dropped early if the SPRT stop boundary is crossed". **In practice L5's
+only kill switch is the $10 CUSUM.** Not changed here; reconcile the prereg wording if L5 ever
+needs a second guard.
+
+> Next review: when L5 trips the CUSUM, or ~2027-04-09 for the formal L5 verdict, whichever is
+> first. Track L5 per-city P&L and the losing-contract rate against the ~1.2% breakeven.
 
 ### 2026-10-07 — six weeks paused (paper record, source check, gate-metric flaw)
 
